@@ -234,22 +234,29 @@ class ReAct(Module):
         values = []
         is_errors = []
         final_outputs = None
+        turn_failed = False
 
         for tool_call in tool_calls.tool_calls:
             if tool_call.name not in self.tools:
                 values.append(f"Unknown tool: {tool_call.name}")
                 is_errors.append(True)
+                turn_failed = True
                 continue
 
             try:
                 value = self.tools[tool_call.name](**(tool_call.args or {}))
                 values.append(value)
                 is_errors.append(False)
-                if tool_call.name == "submit" and isinstance(value, dict):
+                if tool_call.name == "submit" and isinstance(value, dict) and not turn_failed:
                     final_outputs = value
             except Exception as err:
                 values.append(f"Execution error in {tool_call.name}: {format_error_for_lm(err, traceback_frames=5)}")
                 is_errors.append(True)
+                turn_failed = True
+                final_outputs = None
+
+        if turn_failed:
+            final_outputs = None
 
         return ToolCallResults.from_tool_calls_and_values(tool_calls, values, is_errors), final_outputs
 
@@ -257,22 +264,29 @@ class ReAct(Module):
         values = []
         is_errors = []
         final_outputs = None
+        turn_failed = False
 
         for tool_call in tool_calls.tool_calls:
             if tool_call.name not in self.tools:
                 values.append(f"Unknown tool: {tool_call.name}")
                 is_errors.append(True)
+                turn_failed = True
                 continue
 
             try:
                 value = await self.tools[tool_call.name].acall(**(tool_call.args or {}))
                 values.append(value)
                 is_errors.append(False)
-                if tool_call.name == "submit" and isinstance(value, dict):
+                if tool_call.name == "submit" and isinstance(value, dict) and not turn_failed:
                     final_outputs = value
             except Exception as err:
                 values.append(f"Execution error in {tool_call.name}: {format_error_for_lm(err, traceback_frames=5)}")
                 is_errors.append(True)
+                turn_failed = True
+                final_outputs = None
+
+        if turn_failed:
+            final_outputs = None
 
         return ToolCallResults.from_tool_calls_and_values(tool_calls, values, is_errors), final_outputs
 

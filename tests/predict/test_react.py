@@ -848,3 +848,25 @@ def test_tool_observation_preserves_custom_type():
     ]
     assert len(images) == 2
     assert result.answer == "done"
+
+
+def test_react_does_not_submit_when_sibling_tool_fails():
+    def ok_tool() -> str:
+        return "ok"
+
+    def bad_tool() -> str:
+        raise RuntimeError("boom")
+
+    class Sig(dspy.Signature):
+        question: str = dspy.InputField()
+        answer: str = dspy.OutputField()
+
+    agent = dspy.ReAct(Sig, tools=[ok_tool, bad_tool])
+    tool_calls = dspy.ToolCalls.from_dict_list(
+        [
+            {"name": "bad_tool", "args": {}},
+            {"name": "submit", "args": {"answer": "done"}},
+        ]
+    )
+    _results, final_outputs = agent._execute_tool_calls(tool_calls)
+    assert final_outputs is None
